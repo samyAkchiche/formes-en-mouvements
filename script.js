@@ -40,66 +40,59 @@ const accent = new THREE.MeshStandardMaterial({
   metalness: 0.05,
 });
 
-// Corps principal : une torsade géométrique composée de formes simples.
-const torus = new THREE.Mesh(
-  new THREE.TorusGeometry(2.05, 0.18, 16, 100),
-  matteBlack
-);
-torus.rotation.set(0.9, 0.25, -0.35);
-sculpture.add(torus);
+// Sculpture composée de 94 sphères placées sur plusieurs anneaux torsadés.
+const sphereGeometry = new THREE.SphereGeometry(0.16, 12, 12);
+const spheres = [];
+const sphereCount = 94;
 
-const torusInner = new THREE.Mesh(
-  new THREE.TorusGeometry(1.18, 0.11, 12, 80),
-  accent
-);
-torusInner.rotation.set(-0.65, 0.9, 0.15);
-sculpture.add(torusInner);
+for (let i = 0; i < sphereCount; i += 1) {
+  const progress = i / (sphereCount - 1);
+  const angle = progress * Math.PI * 8.4;
+  const radius = 0.45 + 1.55 * Math.sin(progress * Math.PI);
+  const y = (progress - 0.5) * 3.5;
 
-const core = new THREE.Mesh(
-  new THREE.IcosahedronGeometry(0.88, 1),
-  matteBlack
-);
-core.position.set(0.1, -0.05, 0.15);
-core.scale.set(1.18, 1.18, 1.18);
-sculpture.add(core);
+  const position = new THREE.Vector3(
+    Math.cos(angle) * radius,
+    y,
+    Math.sin(angle) * radius
+  );
 
-// Accents périphériques animés individuellement.
-const orbiters = [];
-
-function addOrbiter(geometry, material, position, scale = 1) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.copy(position);
+  const mesh = new THREE.Mesh(
+    sphereGeometry,
+    i % 13 === 0 ? accent : matteBlack
+  );
+  const scale = i % 13 === 0 ? 1.45 : 0.78 + (i % 5) * 0.09;
   mesh.scale.setScalar(scale);
+  mesh.position.copy(position);
+  mesh.userData.home = position.clone();
+  mesh.userData.velocity = new THREE.Vector3();
+  spheres.push(mesh);
   sculpture.add(mesh);
-  orbiters.push(mesh);
-  return mesh;
 }
-
-const sphere = addOrbiter(
-  new THREE.SphereGeometry(0.34, 24, 24),
-  accent,
-  new THREE.Vector3(-2.15, 1.15, 0.45)
-);
-
-const cube = addOrbiter(
-  new THREE.BoxGeometry(0.62, 0.62, 0.62),
-  matteBlack,
-  new THREE.Vector3(1.95, -1.25, 0.3)
-);
-cube.rotation.set(0.4, 0.7, 0.2);
-
-const capsule = addOrbiter(
-  new THREE.CapsuleGeometry(0.28, 0.72, 6, 16),
-  matteBlack,
-  new THREE.Vector3(2.15, 1.25, -0.2),
-  1
-);
-capsule.rotation.z = -0.8;
 
 // État de l'interaction conservé afin d'obtenir un mouvement amorti.
 const pointer = new THREE.Vector2();
 const pointerTarget = new THREE.Vector2();
 let isTouching = false;
+let dispersionTimer = 0;
+let isDispersed = false;
+
+// À chaque clic, les sphères prennent une vitesse radiale différente.
+function disperseSpheres() {
+  isDispersed = true;
+  dispersionTimer = 0;
+
+  spheres.forEach((sphere) => {
+    const direction = sphere.position.clone().normalize();
+    direction.x += (Math.random() - 0.5) * 1.15;
+    direction.y += (Math.random() - 0.5) * 1.15;
+    direction.z += (Math.random() - 0.5) * 1.15;
+    direction.normalize();
+    sphere.userData.velocity.copy(direction).multiplyScalar(
+      0.022 + Math.random() * 0.038
+    );
+  });
+}
 
 function updatePointer(clientX, clientY) {
   pointerTarget.x = (clientX / window.innerWidth - 0.5) * 2;
@@ -113,6 +106,7 @@ window.addEventListener("pointermove", (event) => {
 window.addEventListener("pointerdown", (event) => {
   isTouching = true;
   updatePointer(event.clientX, event.clientY);
+  disperseSpheres();
 });
 
 window.addEventListener("pointerup", () => {
@@ -145,7 +139,8 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 // Boucle d'animation légère : un seul rendu par frame.
 function animate() {
   requestAnimationFrame(animate);
-  const elapsed = clock.getElapsedTime();
+  const delta = clock.getDelta();
+  const elapsed = clock.elapsedTime;
 
   pointer.lerp(pointerTarget, 0.045);
 
@@ -159,16 +154,66 @@ function animate() {
       sculpture.rotation.x) *
     0.025;
 
-  torus.rotation.z = -0.35 + Math.sin(elapsed * 0.28) * 0.12 * motionScale;
-  torusInner.rotation.x = -0.65 + elapsed * 0.08 * motionScale;
-  torusInner.rotation.z = 0.15 + Math.cos(elapsed * 0.34) * 0.1 * motionScale;
-  core.rotation.y = elapsed * 0.12 * motionScale;
-  core.rotation.x = elapsed * 0.06 * motionScale;
+  if (isDispersed) {
+    dispersionTimer += delta;
+  }
 
-  sphere.position.y = 1.15 + Math.sin(elapsed * 0.7) * 0.12 * motionScale;
-  cube.rotation.x = 0.4 + elapsed * 0.18 * motionScale;
-  cube.rotation.y = 0.7 + elapsed * 0.14 * motionScale;
-  capsule.rotation.z = -0.8 + Math.sin(elapsed * 0.5) * 0.18 * motionScale;
+  const recomposeDelay = 1.1;
+  const recomposeProgress = isDispersed
+    ? Math.min(Math.max((dispersionTimer - recomposeDelay) / 2.4, 0), 1)
+    : 1;
+
+  spheres.forEach((sphere, index) => {
+    const velocity = sphere.userData.velocity;
+
+    if (!isDispersed || dispersionTimer < recomposeDelay) {
+      if (isDispersed) {
+        velocity.multiplyScalar(0.985);
+        sphere.position.add(velocity);
+        return;
+      }
+
+      const target = sphere.userData.home.clone();
+      velocity.addScaledVector(target.sub(sphere.position), 0.035);
+      velocity.multiplyScalar(0.86);
+      sphere.position.add(velocity);
+      return;
+    }
+
+    if (recomposeProgress === 0) {
+      velocity.multiplyScalar(0.985);
+      sphere.position.add(velocity);
+      return;
+    }
+
+    const phase = index * 0.37;
+    const target = sphere.userData.home.clone();
+    target.y += Math.sin(elapsed * 0.65 + phase) * 0.025 * motionScale;
+
+    const spring = 0.012 + recomposeProgress * 0.038;
+    velocity.addScaledVector(target.sub(sphere.position), spring);
+    velocity.multiplyScalar(0.89);
+    sphere.position.add(velocity);
+
+    if (recomposeProgress >= 1) {
+      const distance = sphere.position.distanceTo(sphere.userData.home);
+      if (distance < 0.015) {
+        sphere.position.copy(sphere.userData.home);
+        velocity.set(0, 0, 0);
+      }
+    }
+  });
+
+  if (
+    isDispersed &&
+    dispersionTimer > recomposeDelay + 2.8 &&
+    spheres.every(
+      (sphere) =>
+        sphere.position.distanceTo(sphere.userData.home) < 0.02
+    )
+  ) {
+    isDispersed = false;
+  }
 
   const touchScale = isTouching ? 1.06 : 1;
   sculpture.scale.lerp(
