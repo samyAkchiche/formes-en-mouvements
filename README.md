@@ -27,7 +27,7 @@ La page présente une sculpture composée de 94 sphères noires, ponctuées d’
 - HTML5
 - CSS3
 - JavaScript
-- [Three.js](https://threejs.org/) chargé depuis jsDelivr
+- [Three.js](https://threejs.org/)
 
 ## Structure
 
