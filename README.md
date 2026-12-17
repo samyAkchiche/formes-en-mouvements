@@ -6,7 +6,7 @@
 
 Le projet est accessible en ligne :
 
-**[Voir le site — formes-en-mouvements.vercel.app](https://formes-en-mouvements.vercel.app/)**
+**[Site: Formes en Mouvements](https://formes-en-mouvements.vercel.app/)**
 
 ## Presentation
 
@@ -28,16 +28,6 @@ La page présente une sculpture composée de 94 sphères noires, ponctuées d’
 - CSS3
 - JavaScript
 - [Three.js](https://threejs.org/) chargé depuis jsDelivr
-
-## Lancer le projet localement
-
-Ce projet ne nécessite aucune installation ni compilation. Comme les scripts utilisent des modules JavaScript, il est recommandé de le lancer depuis un serveur local :
-
-```bash
-python -m http.server 8000
-```
-
-Puis ouvrir [http://localhost:8000](http://localhost:8000).
 
 ## Structure
 
